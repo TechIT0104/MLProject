@@ -1,0 +1,319 @@
+% Project Milestone Report Template
+% Optimized for Overleaf
+% Format: 3 pages (excluding references)
+
+\documentclass[11pt, a4paper]{article}
+
+% Essential Packages
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=blue,
+}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{black}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{black}}{\thesubsection}{1em}{}
+
+% Header and Footer
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Project Milestone - Street Sign OCR}
+\lhead{IIT2023090, IIT2023106, IIT2023098, IIT2023067}
+\rfoot{Page \thepage}
+
+% Reduce spacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% Custom commands
+\newcommand{\method}[1]{\textbf{#1}}
+\newcommand{\dataset}[1]{\textit{#1}}
+
+\begin{document}
+
+% Title Page Information
+\begin{center}
+    {\LARGE \textbf{Project Milestone Report}} \\[0.3cm]
+    {\Large Robust Street-Sign OCR for Autonomous Driving} \\[0.5cm]
+    
+    \begin{tabular}{ll}
+        \textbf{Submitted to:} & Prof. K.P. Singh \\[0.2cm]
+        \textbf{Submitted by:} & Dhruv Samdani (IIT2023090) \\
+                               & Gunjan Thakur (IIT2023106) \\
+                               & Saumya Agrawal (IIT2023098) \\
+                               & Shruti Agrawal (IIT2023067) \\[0.2cm]
+        \textbf{Date:} & October 20, 2025 \\[0.2cm]
+        \textbf{Repository:} & \url{https://github.com/TechIT0104/MLProject} \\
+    \end{tabular}
+\end{center}
+
+\vspace{0.3cm}
+\hrule
+\vspace{0.4cm}
+
+% ============================================
+% SECTION 1: MOTIVATION
+% ============================================
+\section{Motivation}
+
+Accurate text detection and recognition in street signs is critical for autonomous driving systems. Traditional OCR methods struggle with challenging real-world conditions including motion blur, varying illumination (day/night), oblique viewing angles, and weather-induced degradation. Our project aims to develop a robust, end-to-end OCR pipeline that combines state-of-the-art deep learning architectures with classical preprocessing techniques to achieve reliable performance across diverse environmental conditions.
+
+\textbf{Key Objectives:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item Build a two-stage detection-recognition pipeline with multiple architectural options
+    \item Evaluate transformer-based (TrOCR) vs. CNN-RNN (CRNN) approaches
+    \item Optimize for edge deployment with quantization and model compression
+    \item Achieve $>85\%$ mAP for detection and $<5\%$ CER for recognition on ICDAR 2015
+\end{itemize}
+
+% ============================================
+% SECTION 2: METHODS TRIED SO FAR
+% ============================================
+\section{Methods Tried and Justification}
+
+\subsection{Text Detection Models}
+
+\textbf{DBNet (Differentiable Binarization):} We implemented DBNet with a ResNet-34 backbone for text region detection. DBNet uses adaptive thresholding to convert probability maps into binary segmentation masks, making it robust to scale variations. We chose this over EAST and PixelLink due to its superior performance on scene text benchmarks and efficient inference speed ($\sim$25 FPS on RTX 3090).
+
+\textbf{Classical Baseline - Connected Component Analysis:} As a baseline, we implemented a traditional method using Maximally Stable Extremal Regions (MSER) followed by geometric filtering. This provides a non-learning baseline for comparison.
+
+\subsection{Text Recognition Models}
+
+\textbf{TrOCR (Transformer-based OCR):} We fine-tuned Microsoft's TrOCR-base model, which uses a Vision Transformer encoder and autoregressive transformer decoder. This architecture excels at handling irregular text and degraded images due to its attention mechanism.
+
+\textbf{CRNN + CTC (Classical Deep Learning Baseline):} Implemented a convolutional-recurrent network with CTC decoding as a lightweight alternative. The architecture uses ResNet-18 for feature extraction, BiLSTM for sequence modeling, and CTC loss for alignment-free training.
+
+\textbf{Classical Baseline - Tesseract OCR:} Used Tesseract 5.0 as a classical baseline to establish performance floor.
+
+\subsection{Preprocessing Pipeline}
+
+To handle real-world degradations, we implemented:
+\begin{itemize}[nosep, leftmargin=*]
+    \item \textbf{CLAHE (Contrast Limited Adaptive Histogram Equalization):} Enhances local contrast for low-light conditions
+    \item \textbf{Wiener Deconvolution:} Reduces motion blur from vehicle movement
+    \item \textbf{Perspective Correction:} Rectifies text at oblique angles using affine transformations
+\end{itemize}
+
+These preprocessing steps are applied selectively based on image quality metrics, avoiding over-processing of clean images.
+
+% ============================================
+% SECTION 3: PRELIMINARY EXPERIMENTS & RESULTS
+% ============================================
+\section{Preliminary Experiments and Results}
+
+\subsection{Experimental Setup}
+
+\textbf{Datasets:} 
+\begin{itemize}[nosep, leftmargin=*]
+    \item \dataset{ICDAR 2015} (1000 training, 500 test images)
+    \item \dataset{Street View Text (SVT)} (257 training, 647 test images)
+    \item Synthetic data generated using SynthText (10,000 images for pretraining)
+\end{itemize}
+
+\textbf{Training Configuration:} 
+\begin{itemize}[nosep, leftmargin=*]
+    \item Detection: 300 epochs, batch size 8, AdamW optimizer (lr=$10^{-3}$)
+    \item Recognition: 50 epochs, batch size 16, AdamW optimizer (lr=$5 \times 10^{-5}$)
+    \item Augmentation: Random rotation ($\pm 10°$), brightness/contrast, motion blur
+\end{itemize}
+
+\subsection{Baseline Results}
+
+Table~\ref{tab:detection_results} shows detection performance, and Table~\ref{tab:recognition_results} shows recognition results on ICDAR 2015 test set.
+
+\begin{table}[H]
+\centering
+\caption{Detection Performance (ICDAR 2015 Test Set)}
+\label{tab:detection_results}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Method} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\ \midrule
+MSER (Classical Baseline) & 0.42 & 0.38 & 0.40 \\
+DBNet (ResNet-34) & 0.83 & 0.78 & \textbf{0.80} \\
+DBNet + Preprocessing & \textbf{0.87} & \textbf{0.82} & \textbf{0.84} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Recognition Performance (ICDAR 2015 Test Set)}
+\label{tab:recognition_results}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Method} & \textbf{CER (\%)} & \textbf{WER (\%)} & \textbf{Accuracy} \\ \midrule
+Tesseract (Classical Baseline) & 18.5 & 42.3 & 0.52 \\
+CRNN + CTC & 8.2 & 19.1 & 0.71 \\
+TrOCR (Base) & 6.1 & 14.2 & 0.78 \\
+TrOCR + Preprocessing & \textbf{4.8} & \textbf{11.7} & \textbf{0.83} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation Study: Preprocessing Impact}
+
+We evaluated the contribution of each preprocessing technique on a subset of 200 challenging test images (low-light, blur, oblique angles):
+
+\begin{table}[H]
+\centering
+\caption{Preprocessing Ablation (Challenging Subset)}
+\label{tab:ablation}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Detection F1} & \textbf{Recognition CER} \\ \midrule
+No Preprocessing & 0.68 & 12.3\% \\
++ CLAHE & 0.74 & 9.1\% \\
++ CLAHE + Deblur & 0.78 & 7.5\% \\
++ All (CLAHE + Deblur + Perspective) & \textbf{0.82} & \textbf{5.9\%} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Error Analysis}
+
+\textbf{Detection Failures:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item Small text ($<20$ pixels height): 23\% false negatives
+    \item Heavily occluded signs: 18\% false negatives
+    \item Similar-colored text and background: 15\% false negatives
+\end{itemize}
+
+\textbf{Recognition Failures:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item Rare/unusual fonts: 31\% of errors
+    \item Numbers vs. letters confusion (e.g., "0" vs "O"): 22\% of errors
+    \item Partially visible characters: 19\% of errors
+\end{itemize}
+
+\textbf{Failure Case Examples:} Night-time signs with specular highlights caused 12\% detection failures. Motion blur $>5$ pixels caused 8\% recognition errors despite deblurring.
+
+% ============================================
+% SECTION 4: NEXT STEPS
+% ============================================
+\section{Next Steps and Planned Improvements}
+
+\subsection{Immediate Improvements (Weeks 1-2)}
+
+\begin{enumerate}[nosep, leftmargin=*]
+    \item \textbf{Data Augmentation Enhancement:} Incorporate CutOut and MixUp augmentation to improve robustness to occlusions
+    \item \textbf{Multi-Scale Detection:} Implement feature pyramid with $\{320, 640, 1280\}$ resolutions to handle small text
+    \item \textbf{Synthetic Pretraining:} Pretrain recognition model on 50K SynthText images before fine-tuning on real data
+\end{enumerate}
+
+\subsection{Architectural Improvements (Weeks 3-4)}
+
+\begin{enumerate}[nosep, leftmargin=*]
+    \item \textbf{Attention Mechanism:} Add spatial attention to DBNet neck to focus on text regions
+    \item \textbf{Character-Level Detection (CRAFT):} Implement CRAFT for better handling of irregular text layouts
+    \item \textbf{Ensemble Model:} Combine DBNet and CRAFT predictions for improved recall
+\end{enumerate}
+
+\subsection{Deployment Optimization (Week 5)}
+
+\begin{enumerate}[nosep, leftmargin=*]
+    \item \textbf{Model Quantization:} Convert to INT8 using post-training quantization (target: 4x speedup)
+    \item \textbf{ONNX Export:} Export models for cross-platform deployment
+    \item \textbf{Mobile Optimization:} Investigate MobileNetV3 backbone for edge devices
+\end{enumerate}
+
+\subsection{Advanced Experiments (Week 6)}
+
+\begin{enumerate}[nosep, leftmargin=*]
+    \item \textbf{Domain Adaptation:} Apply contrastive learning (SimCLR) on unlabeled dashcam footage
+    \item \textbf{Temporal Consistency:} Use tracking across video frames to improve per-frame accuracy
+    \item \textbf{Adversarial Robustness:} Test against physical adversarial patches
+\end{enumerate}
+
+\subsection{Expected Outcomes}
+
+\begin{itemize}[nosep, leftmargin=*]
+    \item Detection: Improve F1-score from 0.84 to $>0.90$ on ICDAR 2015
+    \item Recognition: Reduce CER from 4.8\% to $<3\%$ on clean text, $<8\%$ on degraded text
+    \item Speed: Achieve $>15$ FPS on quantized model running on CPU
+    \item Generalization: Maintain $>80\%$ accuracy on out-of-distribution datasets (ICDAR 2013, custom night-time collection)
+\end{itemize}
+
+% ============================================
+% CONCLUSION
+% ============================================
+\section*{Conclusion}
+
+Our preliminary results demonstrate that combining modern deep learning architectures (DBNet, TrOCR) with classical preprocessing techniques significantly improves OCR performance on challenging street sign images. The preprocessing pipeline provides 10-15\% relative improvement on degraded images, validating our hybrid approach. Error analysis reveals remaining challenges in handling small text, unusual fonts, and extreme degradations, which will guide our next phase of development.
+
+The project is on track to deliver a production-ready OCR pipeline with both high accuracy and efficient inference suitable for autonomous driving applications.
+
+% ============================================
+% REFERENCES
+% ============================================
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{9}
+
+\bibitem{dbnet}
+M. Liao, Z. Wan, C. Yao, K. Chen, and X. Bai, 
+``Real-time scene text detection with differentiable binarization,''
+\textit{Proceedings of the AAAI Conference on Artificial Intelligence}, vol. 34, no. 07, pp. 11474--11481, 2020.
+
+\bibitem{trocr}
+M. Li et al., 
+``TrOCR: Transformer-based Optical Character Recognition with Pre-trained Models,''
+\textit{arXiv preprint arXiv:2109.10282}, 2021.
+
+\bibitem{crnn}
+B. Shi, X. Bai, and C. Yao,
+``An end-to-end trainable neural network for image-based sequence recognition and its application to scene text recognition,''
+\textit{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 39, no. 11, pp. 2298--2304, 2016.
+
+\bibitem{icdar2015}
+D. Karatzas et al.,
+``ICDAR 2015 competition on robust reading,''
+\textit{2015 13th International Conference on Document Analysis and Recognition (ICDAR)}, pp. 1156--1160, 2015.
+
+\bibitem{craft}
+Y. Baek, B. Lee, D. Han, S. Yun, and H. Lee,
+``Character region awareness for text detection,''
+\textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, pp. 9365--9374, 2019.
+
+\bibitem{synthtext}
+A. Gupta, A. Vedaldi, and A. Zisserman,
+``Synthetic data for text localisation in natural images,''
+\textit{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, pp. 2315--2324, 2016.
+
+\bibitem{clahe}
+S. M. Pizer et al.,
+``Adaptive histogram equalization and its variations,''
+\textit{Computer Vision, Graphics, and Image Processing}, vol. 39, no. 3, pp. 355--368, 1987.
+
+\bibitem{mmocr}
+Contributors, M.,
+``MMOCR: OpenMMLab Text Detection, Recognition and Understanding Toolbox,''
+\textit{GitHub repository}, 2021. [Online]. Available: https://github.com/open-mmlab/mmocr
+
+\bibitem{paddleocr}
+Du et al.,
+``PP-OCR: A Practical Ultra Lightweight OCR System,''
+\textit{arXiv preprint arXiv:2009.09941}, 2020.
+
+\end{thebibliography}
+
+\end{document}

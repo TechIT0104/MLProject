@@ -1,0 +1,145 @@
+# CRAFT (Character-Region Awareness For Text detection) Configuration
+
+# Model architecture
+model:
+  type: "craft"
+  backbone:
+    type: "vgg16_bn"
+    pretrained: true
+    frozen_stages: 2
+  use_refiner: true  # Use refiner network for better character linking
+  
+# Input configuration
+input:
+  image_size: [768, 768]
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+  keep_ratio: true
+  interpolation: "bilinear"
+  
+# Data augmentation
+augmentation:
+  train:
+    - type: "RandomScale"
+      scale_range: [0.5, 2.0]
+    - type: "RandomRotate"
+      angle_range: [-15, 15]
+    - type: "RandomCrop"
+      size: [768, 768]
+      pad_if_needed: true
+    - type: "RandomFlip"
+      prob: 0.5
+    - type: "ColorJitter"
+      brightness: 0.3
+      contrast: 0.3
+      saturation: 0.3
+      hue: 0.1
+      prob: 0.5
+    - type: "GaussianBlur"
+      blur_limit: [3, 5]
+      prob: 0.2
+    - type: "CLAHE"
+      clip_limit: 2.0
+      prob: 0.3
+  val:
+    - type: "Resize"
+      size: [768, 768]
+      keep_ratio: true
+  test:
+    - type: "Resize"
+      size: [768, 768]
+      keep_ratio: true
+      
+# Preprocessing
+preprocessing:
+  enable_clahe: true
+  enable_deblur: true
+  enable_perspective_correction: false
+  
+# Training configuration
+train:
+  batch_size: 6  # CRAFT requires more memory
+  num_workers: 4
+  epochs: 200
+  
+  # Optimizer
+  optimizer:
+    type: "Adam"
+    lr: 0.001
+    weight_decay: 0.0
+    betas: [0.9, 0.999]
+    
+  # Learning rate scheduler
+  scheduler:
+    type: "MultiStepLR"
+    milestones: [80, 120, 160]
+    gamma: 0.1
+    warmup_epochs: 10
+    warmup_lr: 1.0e-5
+    
+  # Loss function
+  loss:
+    type: "CRAFTLoss"
+    region_loss_weight: 1.0
+    affinity_loss_weight: 1.0
+    use_ohem: true
+    ohem_ratio: 0.3
+    
+  # Mixed precision training
+  use_amp: true
+  gradient_accumulation_steps: 2
+  max_grad_norm: 5.0
+  
+  # Checkpoint and logging
+  save_interval: 10
+  eval_interval: 5
+  log_interval: 50
+  
+# Validation configuration
+val:
+  batch_size: 8
+  num_workers: 4
+  
+# Testing/Inference configuration
+test:
+  batch_size: 1
+  text_threshold: 0.7  # Region score threshold
+  link_threshold: 0.4  # Affinity score threshold
+  low_text: 0.4
+  poly: false  # Use polygon or bbox
+  canvas_size: 1280
+  mag_ratio: 1.5
+  
+# Data configuration
+data:
+  train:
+    type: "SynthTextDataset"  # CRAFT works well with SynthText
+    data_root: "data/synth/train"
+    ann_file: "data/synth/train/annotations.json"
+  val:
+    type: "ICDARDataset"
+    data_root: "data/icdar/val"
+    ann_file: "data/icdar/val/annotations.json"
+  test:
+    type: "ICDARDataset"
+    data_root: "data/icdar/test"
+    ann_file: "data/icdar/test/annotations.json"
+    
+# Output configuration
+output:
+  work_dir: "outputs/craft"
+  checkpoint_dir: "outputs/craft/checkpoints"
+  log_dir: "outputs/craft/logs"
+  visualization_dir: "outputs/craft/visualizations"
+  
+# Wandb logging (optional)
+wandb:
+  enabled: true
+  project: "street-sign-ocr"
+  name: "craft_vgg16"
+  tags: ["detection", "craft", "character-level"]
+  
+# Reproducibility
+seed: 42
+deterministic: true
+benchmark: true

@@ -1,0 +1,192 @@
+# TrOCR Base Configuration (Transformer-based OCR)
+
+# Model architecture
+model:
+  type: "trocr"
+  pretrained_model: "microsoft/trocr-base-printed"  # HuggingFace model
+  encoder:
+    type: "vit_base_patch16_224"  # Vision Transformer encoder
+    pretrained: true
+    image_size: [384, 384]
+    patch_size: 16
+    embed_dim: 768
+    depth: 12
+    num_heads: 12
+  decoder:
+    type: "transformer_decoder"
+    vocab_size: 50265
+    max_length: 64
+    embed_dim: 768
+    depth: 12
+    num_heads: 12
+    ff_dim: 3072
+    dropout: 0.1
+  
+# Input configuration
+input:
+  image_height: 384
+  image_width: 384
+  channels: 3
+  mean: [0.5, 0.5, 0.5]
+  std: [0.5, 0.5, 0.5]
+  keep_ratio: true  # Pad to square
+  pad_color: [255, 255, 255]
+  
+# Text processing
+text:
+  max_length: 64
+  tokenizer: "microsoft/trocr-base-printed"
+  ignore_index: -100
+  pad_token_id: 1
+  bos_token_id: 0
+  eos_token_id: 2
+  
+# Data augmentation
+augmentation:
+  train:
+    - type: "RandomRotate"
+      angle_range: [-5, 5]
+      border_mode: "constant"
+      border_value: 255
+      prob: 0.3
+    - type: "RandomPerspective"
+      distortion_scale: 0.2
+      prob: 0.3
+    - type: "ColorJitter"
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.1
+      prob: 0.4
+    - type: "GaussianBlur"
+      blur_limit: [3, 5]
+      prob: 0.2
+    - type: "MotionBlur"
+      blur_limit: [3, 7]
+      prob: 0.2
+    - type: "GaussNoise"
+      var_limit: [5, 30]
+      prob: 0.2
+    - type: "CLAHE"
+      clip_limit: 2.0
+      prob: 0.3
+  val:
+    - type: "Resize"
+      size: [384, 384]
+      keep_ratio: true
+  test:
+    - type: "Resize"
+      size: [384, 384]
+      keep_ratio: true
+      
+# Preprocessing
+preprocessing:
+  enable_clahe: true
+  enable_deblur: false
+  enable_perspective_correction: true
+  
+# Training configuration
+train:
+  batch_size: 16
+  num_workers: 4
+  epochs: 50
+  
+  # Optimizer
+  optimizer:
+    type: "AdamW"
+    lr: 5.0e-5
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+    eps: 1.0e-8
+    
+  # Learning rate scheduler
+  scheduler:
+    type: "CosineAnnealingLR"
+    T_max: 50
+    eta_min: 1.0e-6
+    warmup_epochs: 2
+    warmup_lr: 1.0e-6
+    warmup_ratio: 0.05
+    
+  # Loss function
+  loss:
+    type: "CrossEntropyLoss"
+    ignore_index: -100
+    label_smoothing: 0.1
+    
+  # Mixed precision training
+  use_amp: true
+  gradient_accumulation_steps: 2
+  max_grad_norm: 1.0
+  
+  # Checkpoint and logging
+  save_interval: 5
+  eval_interval: 2
+  log_interval: 50
+  save_best_only: true
+  
+# Validation configuration
+val:
+  batch_size: 32
+  num_workers: 4
+  
+# Testing/Inference configuration
+test:
+  batch_size: 1
+  beam_size: 5  # Beam search for better accuracy
+  max_length: 64
+  min_length: 1
+  early_stopping: true
+  length_penalty: 1.0
+  
+# Data configuration
+data:
+  train:
+    type: "TextRecognitionDataset"
+    data_root: "data/icdar/recognition/train"
+    ann_file: "data/icdar/recognition/train/labels.txt"
+    case_sensitive: false
+  val:
+    type: "TextRecognitionDataset"
+    data_root: "data/icdar/recognition/val"
+    ann_file: "data/icdar/recognition/val/labels.txt"
+    case_sensitive: false
+  test:
+    type: "TextRecognitionDataset"
+    data_root: "data/icdar/recognition/test"
+    ann_file: "data/icdar/recognition/test/labels.txt"
+    case_sensitive: false
+    
+# Synthetic pretraining (optional)
+synthetic_pretrain:
+  enabled: true
+  data_root: "data/synth/converted"
+  ann_file: "data/synth/converted/labels.txt"
+  epochs: 20
+  batch_size: 32
+  learning_rate: 1.0e-4
+  
+# Output configuration
+output:
+  work_dir: "outputs/trocr_base"
+  checkpoint_dir: "outputs/trocr_base/checkpoints"
+  log_dir: "outputs/trocr_base/logs"
+  visualization_dir: "outputs/trocr_base/visualizations"
+  
+# Evaluation metrics
+metrics:
+  - "cer"  # Character Error Rate
+  - "wer"  # Word Error Rate
+  - "accuracy"  # Exact match accuracy
+  - "normalized_ed"  # Normalized edit distance
+  
+# Wandb logging (optional)
+wandb:
+  enabled: true
+  project: "street-sign-ocr"
+  name: "trocr_base"
+  tags: ["recognition", "trocr", "transformer"]
+  
+# Reproducibility
+seed: 42
+deterministic: true
+benchmark: false  # Disable for transformers (may cause issues)

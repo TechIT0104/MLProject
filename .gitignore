@@ -1,0 +1,114 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# PyTorch
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+
+# Data
+data/raw/*
+!data/raw/.gitkeep
+data/synth/*
+!data/synth/.gitkeep
+data/icdar/*
+!data/icdar/.gitkeep
+data/svt/*
+!data/svt/.gitkeep
+data/samples/*
+!data/samples/.gitkeep
+
+# External repositories
+external/*/
+
+# Outputs
+outputs/
+runs/
+logs/
+*.log
+checkpoints/
+exported_models/
+
+# Weights & Biases
+wandb/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Large files
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# Videos
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Images (optional, uncomment if needed)
+# *.jpg
+# *.jpeg
+# *.png
+# *.gif
+
+# ONNX models
+*.onnx
+
+# Config overrides (personal configs)
+configs/local_*.yaml

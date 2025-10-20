@@ -1,0 +1,216 @@
+# CRNN Small Configuration (Lightweight CNN + RNN + CTC)
+
+# Model architecture
+model:
+  type: "crnn"
+  backbone:
+    type: "resnet"
+    layers: [2, 2, 2, 2]  # ResNet-18 variant
+    channels: [32, 64, 128, 256]
+    strides: [1, 2, 2, 2]
+    use_bn: true
+  neck:
+    type: "rnn"
+    input_size: 256
+    hidden_size: 256
+    num_layers: 2
+    bidirectional: true
+    rnn_type: "lstm"  # or "gru"
+    dropout: 0.1
+  head:
+    type: "ctc_head"
+    in_channels: 512  # 256 * 2 (bidirectional)
+    num_classes: 38  # 26 letters + 10 digits + blank + special
+    
+# Character set
+charset:
+  type: "alphanumeric"
+  characters: "0123456789abcdefghijklmnopqrstuvwxyz"
+  case_sensitive: false
+  include_space: true
+  
+# Input configuration
+input:
+  image_height: 32
+  image_width: 128
+  channels: 3
+  mean: [0.5, 0.5, 0.5]
+  std: [0.5, 0.5, 0.5]
+  keep_ratio: true
+  pad_color: [0, 0, 0]
+  
+# Data augmentation
+augmentation:
+  train:
+    - type: "RandomResize"
+      height_range: [28, 36]
+      width_range: [100, 150]
+      prob: 0.5
+    - type: "RandomRotate"
+      angle_range: [-3, 3]
+      border_mode: "constant"
+      border_value: 0
+      prob: 0.3
+    - type: "RandomPerspective"
+      distortion_scale: 0.1
+      prob: 0.2
+    - type: "ColorJitter"
+      brightness: 0.3
+      contrast: 0.3
+      saturation: 0.2
+      prob: 0.5
+    - type: "GaussianBlur"
+      blur_limit: [3, 5]
+      prob: 0.15
+    - type: "MotionBlur"
+      blur_limit: [3, 5]
+      prob: 0.15
+    - type: "GaussNoise"
+      var_limit: [5, 20]
+      prob: 0.15
+    - type: "RandomBrightnessContrast"
+      brightness_limit: 0.2
+      contrast_limit: 0.2
+      prob: 0.3
+  val:
+    - type: "Resize"
+      height: 32
+      width: 128
+      keep_ratio: true
+  test:
+    - type: "Resize"
+      height: 32
+      width: 128
+      keep_ratio: true
+      
+# Preprocessing
+preprocessing:
+  enable_clahe: true
+  enable_deblur: false
+  enable_perspective_correction: false
+  
+# Training configuration
+train:
+  batch_size: 64
+  num_workers: 4
+  epochs: 100
+  
+  # Optimizer
+  optimizer:
+    type: "Adam"
+    lr: 0.001
+    weight_decay: 1.0e-5
+    betas: [0.9, 0.999]
+    eps: 1.0e-8
+    amsgrad: false
+    
+  # Learning rate scheduler
+  scheduler:
+    type: "ReduceLROnPlateau"
+    mode: "min"
+    factor: 0.5
+    patience: 5
+    min_lr: 1.0e-6
+    warmup_epochs: 5
+    warmup_lr: 1.0e-5
+    
+  # Alternative scheduler
+  # scheduler:
+  #   type: "CosineAnnealingLR"
+  #   T_max: 100
+  #   eta_min: 1.0e-6
+    
+  # Loss function
+  loss:
+    type: "CTCLoss"
+    blank: 0
+    reduction: "mean"
+    zero_infinity: true
+    
+  # Mixed precision training
+  use_amp: true
+  gradient_accumulation_steps: 1
+  max_grad_norm: 5.0
+  
+  # Checkpoint and logging
+  save_interval: 10
+  eval_interval: 2
+  log_interval: 100
+  save_best_only: true
+  
+# Validation configuration
+val:
+  batch_size: 128
+  num_workers: 4
+  
+# Testing/Inference configuration
+test:
+  batch_size: 1
+  beam_width: 0  # 0 for greedy decoding, >0 for beam search
+  
+# Data configuration
+data:
+  train:
+    type: "LMDBDataset"  # LMDB is efficient for large datasets
+    data_root: "data/icdar/recognition/train_lmdb"
+    # Alternative: TextRecognitionDataset
+    # type: "TextRecognitionDataset"
+    # data_root: "data/icdar/recognition/train"
+    # ann_file: "data/icdar/recognition/train/labels.txt"
+  val:
+    type: "LMDBDataset"
+    data_root: "data/icdar/recognition/val_lmdb"
+  test:
+    type: "LMDBDataset"
+    data_root: "data/icdar/recognition/test_lmdb"
+    
+# Synthetic pretraining (highly recommended for CRNN)
+synthetic_pretrain:
+  enabled: true
+  data_root: "data/synth/converted_lmdb"
+  epochs: 30
+  batch_size: 128
+  learning_rate: 0.001
+  
+# Output configuration
+output:
+  work_dir: "outputs/crnn_small"
+  checkpoint_dir: "outputs/crnn_small/checkpoints"
+  log_dir: "outputs/crnn_small/logs"
+  visualization_dir: "outputs/crnn_small/visualizations"
+  
+# Evaluation metrics
+metrics:
+  - "cer"  # Character Error Rate
+  - "wer"  # Word Error Rate
+  - "accuracy"  # Exact match accuracy
+  
+# Wandb logging (optional)
+wandb:
+  enabled: true
+  project: "street-sign-ocr"
+  name: "crnn_small"
+  tags: ["recognition", "crnn", "ctc", "lightweight"]
+  
+# Reproducibility
+seed: 42
+deterministic: true
+benchmark: true
+
+# Model export settings
+export:
+  onnx:
+    opset_version: 11
+    input_names: ["input"]
+    output_names: ["output"]
+    dynamic_axes:
+      input:
+        0: "batch_size"
+        3: "width"
+      output:
+        0: "batch_size"
+        2: "width"
+  quantization:
+    enabled: true
+    backend: "qnnpack"  # For ARM, use "fbgemm" for x86
+    dtype: "qint8"
